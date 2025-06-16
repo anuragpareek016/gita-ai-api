@@ -17,6 +17,9 @@ DATA_DIR = os.path.join(os.path.dirname(__file__), "..", "data", "slok")
 TOTAL_SLOKAS = len(glob.glob(os.path.join(DATA_DIR, "bhagavadgita_chapter_*_slok_*.json")))
 router = APIRouter(prefix="/shloka", tags=["Shloka"])
 
+
+QUESTION_CACHE_PATH = os.path.join(os.path.dirname(__file__), "..", "data", "question_cache.json")
+
 # --- HOTSPOT CACHE SETTINGS ---
 HOTSPOT_PATH = os.path.join(os.path.dirname(__file__), "..", "data", "hotspots.json")
 HOTSPOT_LOCK = os.path.join(os.path.dirname(__file__), "..", "data", "hotspots.json.lock")
@@ -46,6 +49,21 @@ def flatten_to_text(value):
         return str(value)
     else:
         return ""
+
+
+def load_question_cache():
+    if os.path.exists(QUESTION_CACHE_PATH):
+        with open(QUESTION_CACHE_PATH, "r", encoding="utf-8") as f:
+            return json.load(f)
+    return {}
+
+def save_question_cache(cache):
+    with open(QUESTION_CACHE_PATH, "w", encoding="utf-8") as f:
+        json.dump(cache, f, ensure_ascii=False, indent=2)
+
+def normalize_question(q):
+    return q.strip().lower()
+
 
 def detect_language(text):
     for ch in text:
@@ -383,17 +401,17 @@ def search_shlokas(q: str):
 
 @router.get("/ask/")
 def ask_gita(
-        q: str,
-        lang: str = Query("auto", description="Preferred language: 'hi', 'en', or 'all' (default: auto-detect)"),
-        authorwise: bool = Query(
-            False,
-            description="If True, show per-author breakdown. If False, synthesize as Krishna-like Madhav (default)."
-        ),
-        user_name: str = Query("प्रिय आत्मन", description="User's name for personalized Krishna-style answer")
+    q: str,
+    lang: str = Query("auto", description="Preferred language: 'hi', 'en', or 'all' (default: auto-detect)"),
+    authorwise: bool = Query(
+        False,
+        description="If True, show per-author breakdown. If False, synthesize as Krishna-like Madhav (default)."
+    ),
+    user_name: str = Query("प्रिय आत्मन", description="User's name for personalized Krishna-style answer")
 ):
     """
     Ask any life/Gita question and get an AI-powered answer using ALL relevant Gita commentaries.
-    Logs each API call with cache usage stats and timing.
+    Over time, this endpoint will optimize and trim the shloka set it uses for each unique question.
     """
     start_time = time.time()
 
@@ -409,11 +427,34 @@ def ask_gita(
     for w in tokenize(q):
         all_words.add(w)
 
-    # 3. Try FAST keyword cache lookup for relevant shlokas
-    shloka_refs, hit_count, miss_count = fast_or_slow_lookup_shlokas(all_words)
-    cache_used = True if hit_count > 0 else False
-    cached_sloka_count = len(shloka_refs)
+    # 3. Smart, evolving cache per question
+    normalized_q = normalize_question(q)
+    question_cache = load_question_cache()
+    now = datetime.datetime.now().isoformat()
 
+    # --- Use the evolving shortlist if available ---
+    if normalized_q in question_cache:
+        sloka_stats = question_cache[normalized_q]
+        # Keep only the top N most 'hit' and most recently used slokas
+        sloka_stats_sorted = sorted(
+            sloka_stats,
+            key=lambda s: (-s['hits'], s.get('last_used', '')),
+            reverse=False
+        )
+        shortlist = sloka_stats_sorted[:max(20, min(len(sloka_stats_sorted), 60))]
+        shloka_refs = [(s['chapter'], s['sloka']) for s in shortlist]
+        used_question_cache = True
+    else:
+        # First run: search all slokas, cache all matches for this question
+        shloka_refs, hit_count, miss_count = fast_or_slow_lookup_shlokas(all_words)
+        question_cache[normalized_q] = [
+            {"chapter": ch, "sloka": sl, "hits": 1, "last_used": now}
+            for ch, sl in shloka_refs
+        ]
+        save_question_cache(question_cache)
+        used_question_cache = False
+
+    # 4. Build the answer context as before
     keyword_matches = []
     for ch, sl in shloka_refs:
         data = get_sloka_data(ch, sl)
@@ -421,22 +462,42 @@ def ask_gita(
             keyword_matches.append(data)
     already_in = {(k['chapter'], k['sloka']) for k in keyword_matches}
     gold_context = add_gold_slokas(concepts, MUST_INCLUDE_SLOKAS, already_in)
-
-    # 4. Merge and trim context for Gemini model
     all_context = gold_context + [
         k for k in keyword_matches
         if (k['chapter'], k['sloka']) not in {(g['chapter'], g['sloka']) for g in gold_context}
     ]
-    top_context = all_context
+    top_context = all_context[:60]  # You control the token window
 
-    # 5. Concept definitions for context (if any)
+    # 5. Update stats after every answer: bump hits/last_used for returned slokas
+    if normalized_q in question_cache:
+        found_ids = {(c["chapter"], c["sloka"]) for c in top_context}
+        for sloka in question_cache[normalized_q]:
+            if (sloka["chapter"], sloka["sloka"]) in found_ids:
+                sloka["hits"] += 1
+                sloka["last_used"] = now
+
+        # === SMART PRUNING STEP ===
+        # 1. Remove slokas with very low hits (less than or equal to 1)
+        question_cache[normalized_q] = [
+            sloka for sloka in question_cache[normalized_q] if sloka["hits"] > 1
+        ]
+
+        # 2. Always keep top 60 by hits/recentness (can get smaller over time)
+        question_cache[normalized_q] = sorted(
+            question_cache[normalized_q],
+            key=lambda s: (-s['hits'], s.get('last_used', ''))
+        )[:60]
+
+        save_question_cache(question_cache)
+
+    # 6. Concept definitions for context (if any)
     definitions = [
         f"**{c.capitalize()}**: {CONCEPT_DEFINITIONS[c]}"
         for c in concepts if c in CONCEPT_DEFINITIONS
     ]
     definition_text = "\n".join(definitions)
 
-    # 6. Invoke AI service (Gemini) for answer synthesis
+    # 7. Invoke AI service (Gemini) for answer synthesis
     answer = ask_gemini(
         q=q,
         context=top_context,
@@ -453,20 +514,20 @@ def ask_gita(
             question=q,
             user_name=user_name,
             keywords=list(all_words),
-            cache_used=cache_used,
-            cached_sloka_count=cached_sloka_count,
+            cache_used=used_question_cache,
+            cached_sloka_count=len(top_context),
             elapsed_sec=elapsed_sec
         )
     except Exception as e:
         print(f"Usage log error (ask): {e}")
-    print(f"[ASK] Processed question '{q}' in {elapsed_sec} seconds (lang: {lang}, cache_used: {cache_used}, slokas_matched: {cached_sloka_count})")
+    print(f"[ASK] Processed question '{q}' in {elapsed_sec} seconds (lang: {lang}, cache_used: {used_question_cache}, slokas_matched: {len(top_context)})")
     return {
         "question": q,
         "lang_detected": lang,
         "concepts_detected": list(concepts),
         "definitions_used": definitions,
-        "used_cache": cache_used,
-        "cached_sloka_count": cached_sloka_count,
+        "used_cache": used_question_cache,
+        "cached_sloka_count": len(top_context),
         "elapsed_sec": elapsed_sec,
         "answer": answer
     }

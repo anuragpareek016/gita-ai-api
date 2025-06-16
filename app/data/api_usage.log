@@ -9,3 +9,11 @@ timestamp,user,question,keywords,cache_used,cached_sloka_count,elapsed_sec
 2025-06-16T16:25:19.502863,प्रिय आत्मन,what is anger?,irritation|गुस्सा|furious|angry|क्रोधी|what|anger|krodh|krodha|rage|krodhi|क्रोध|wrath,True,426,56.466
 2025-06-16T16:26:33.627264,प्रिय आत्मन,what is anger?,irritation|गुस्सा|furious|angry|क्रोधी|what|anger|krodh|krodha|rage|krodhi|क्रोध|wrath,True,426,58.033
 2025-06-16T16:27:35.001915,प्रिय आत्मन,what is anger?,irritation|गुस्सा|furious|angry|क्रोधी|what|anger|krodh|krodha|rage|krodhi|क्रोध|wrath,True,426,51.514
+2025-06-16T16:51:49.996389,प्रिय आत्मन,what is anger?,क्रोधी|गुस्सा|what|krodh|wrath|क्रोध|rage|krodhi|irritation|furious|krodha|angry|anger,False,60,45.728
+2025-06-16T16:52:44.379787,प्रिय आत्मन,what is anger?,क्रोधी|गुस्सा|what|krodh|wrath|क्रोध|rage|krodhi|irritation|furious|krodha|angry|anger,True,60,36.342
+2025-06-16T16:53:46.022232,प्रिय आत्मन,what is anger?,क्रोधी|गुस्सा|what|krodh|wrath|क्रोध|rage|krodhi|irritation|furious|krodha|angry|anger,True,60,42.952
+2025-06-16T16:59:52.209149,प्रिय आत्मन,what is anger?,angry|wrath|क्रोधी|rage|krodh|गुस्सा|what|anger|krodha|furious|krodhi|irritation|क्रोध,True,60,32.291
+2025-06-16T17:06:21.478452,प्रिय आत्मन,what is anger?,angry|wrath|क्रोधी|rage|krodh|गुस्सा|what|anger|krodha|furious|krodhi|irritation|क्रोध,True,60,46.196
+2025-06-16T17:08:39.707140,प्रिय आत्मन,what is anger?,anger|क्रोध|what|krodhi|furious|क्रोधी|गुस्सा|krodha|angry|krodh|rage|wrath|irritation,True,40,43.654
+2025-06-16T17:13:44.207550,प्रिय आत्मन,what anger does how it comes?,comes|furious|irritation|गुस्सा|krodha|क्रोधी|wrath|krodh|anger|how|rage|क्रोध|angry|krodhi|does|what,False,60,34.757
+2025-06-16T17:23:00.343171,अनुराग,What is Anger?,anger|गुस्सा|wrath|krodha|क्रोध|rage|angry|krodh|krodhi|what|furious|क्रोधी|irritation,True,51,46.94
