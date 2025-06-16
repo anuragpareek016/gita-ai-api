@@ -4,6 +4,7 @@ import sys
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 
 from app.api.shloka import HOTSPOT_LOCK, HOTSPOT_PATH, search_shlokas
+from app.services.semantic_search import semantic_lookup_slokas
 
 
 def clean_hotspot():
@@ -26,3 +27,11 @@ def test_search_cache_normalizes_query():
     search_shlokas("anger duty")
     resp = search_shlokas("Anger, duty!")
     assert resp["used_cache"] is True
+
+
+def test_semantic_lookup_returns_pairs():
+    results = semantic_lookup_slokas("duty", top_n=5)
+    assert isinstance(results, list)
+    assert results
+    assert isinstance(results[0], tuple)
+
