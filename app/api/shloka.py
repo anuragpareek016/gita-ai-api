@@ -251,7 +251,7 @@ def fast_or_slow_lookup_shlokas(keywords):
         if miss_count:
             print(f"[CACHE] Scanned {TOTAL_SLOKAS} sloka files for missing keywords.")
         else:
-            print(f"[CACHE] No file scanning needed (all keywords served from cache).")
+            print("[CACHE] No file scanning needed (all keywords served from cache).")
         print(f"[CACHE] {matched_count} slokas matched, {skipped_count} slokas skipped.")
     except Exception as e:
         print(f"[CACHE] Logging error: {e}")
