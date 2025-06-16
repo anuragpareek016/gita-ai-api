@@ -1,0 +1,41 @@
+# Gita AI API
+
+This project exposes a FastAPI service that answers questions about the Bhagavad Gita using generative AI and classical commentaries.
+
+## Prerequisites
+
+- **Python 3.11** or higher
+- A `GEMINI_API_KEY` environment variable with access to Google's Gemini models
+
+## Installing dependencies
+
+Create a virtual environment for Python 3.11 and install the requirements:
+
+```bash
+python3.11 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+```
+
+Set `GEMINI_API_KEY` in your shell or in a `.env` file so the application can authenticate with Gemini.
+
+## Running the API locally
+
+Start the development server with `uvicorn`:
+
+```bash
+uvicorn app.main:app --reload --host 0.0.0.0 --port 8080
+```
+
+The API will be available at `http://localhost:8080`.
+
+## Docker usage
+
+Build the image and run it with your API key:
+
+```bash
+docker build -t gita-api .
+docker run -e GEMINI_API_KEY=your-key -p 8080:8080 gita-api
+```
+
+The container launches `uvicorn` automatically and exposes port `8080`.
