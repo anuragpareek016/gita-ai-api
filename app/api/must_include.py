@@ -1,5 +1,3 @@
-# /Users/anurag/Desktop/gita-ai-api/app/api/must_include.py
-
 MUST_INCLUDE_SLOKAS = {
     # Format: "concept": [(chapter, sloka), ...]
     "anger": [

@@ -1,5 +1,3 @@
-# /Users/anurag/Desktop/gita-ai-api/app/main.py
-
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from .api.shloka import router as shloka_router  # <- ADD THIS IMPORT
