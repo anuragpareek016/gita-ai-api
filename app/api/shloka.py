@@ -5,6 +5,7 @@ import glob
 import time
 import csv
 import threading
+import re
 from collections import OrderedDict
 from filelock import FileLock
 from fastapi import APIRouter, HTTPException, Query
@@ -21,6 +22,17 @@ router = APIRouter(prefix="/shloka", tags=["Shloka"])
 HOTSPOT_PATH = os.path.join(os.path.dirname(__file__), "..", "data", "hotspots.json")
 HOTSPOT_LOCK = os.path.join(os.path.dirname(__file__), "..", "data", "hotspots.json.lock")
 CACHE_SIZE = 1000
+
+# --- NORMALIZATION SETTINGS ---
+STOPWORDS = {
+    "the", "is", "and", "or", "a", "an", "to", "of", "in", "on", "for",
+    "with", "that", "this", "it", "as", "at", "by", "from"
+}
+TOKEN_RE = re.compile(r"[\w']+")
+
+def tokenize(text):
+    """Tokenize text, removing punctuation and stopwords."""
+    return [w for w in TOKEN_RE.findall(text.lower()) if w and w not in STOPWORDS]
 
 # --- HELPERS (old) ---
 
@@ -318,7 +330,8 @@ def search_shlokas(q: str):
             if key in query_lower or any(s in query_lower for s in syns):
                 found.add(key)
                 found.update(syns)
-        found.update(query_lower.split())
+        for w in tokenize(query_lower):
+            found.add(w)
         return found
 
     synonyms = get_all_synonyms(q)
@@ -369,7 +382,8 @@ def ask_gita(
     # 2. Concept & synonym detection
     concepts = get_concepts_in_query(q, CONCEPT_MAP)
     all_words = collect_synonyms_for_concepts(concepts, CONCEPT_MAP)
-    all_words.update(q.lower().split())
+    for w in tokenize(q):
+        all_words.add(w)
 
     # 3. Try FAST keyword cache lookup for relevant shlokas
     shloka_refs, hit_count, miss_count = fast_or_slow_lookup_shlokas(all_words)
