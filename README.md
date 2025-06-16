@@ -41,3 +41,17 @@ docker run -e GEMINI_API_KEY=your-key -p 8080:8080 gita-api
 ```
 
 The container launches `uvicorn` automatically and exposes port `8080`.
+
+## Cache and log files
+
+During normal operation the API creates several cache files and a usage log
+under `app/data`:
+
+- `answer_cache.json`
+- `question_cache.json`
+- `hotspots.json` and `hotspots.json.lock`
+- `api_usage.log`
+
+These files are generated automatically. When deploying to a fresh
+environment simply start the API and they will be created on demand. To reset
+the caches, delete the files in `app/data` before launching the server.
