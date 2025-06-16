@@ -4,7 +4,6 @@ import os
 import json
 import numpy as np
 from sentence_transformers import SentenceTransformer
-from sklearn.metrics.pairwise import cosine_similarity
 
 MODEL_NAME = "all-MiniLM-L6-v2"
 INDEX_PATH = os.path.join(os.path.dirname(__file__), "semantic_index.npy")
@@ -29,10 +28,14 @@ except Exception:
     _MODEL = _TFIDFModel()
     _EMBEDDINGS = _MODEL.encode([m["snippet"] for m in _META])
 
+# Normalize embeddings at load time for fast dot-product similarity
+_EMBEDDINGS_NORM = _EMBEDDINGS / (np.linalg.norm(_EMBEDDINGS, axis=1, keepdims=True) + 1e-9)
+
 def semantic_search(query, top_k=5):
     """Return metadata for the top_k semantically similar slokas."""
-    q_emb = _MODEL.encode([query])
-    sims = cosine_similarity(q_emb, _EMBEDDINGS)[0]
+    q_emb = _MODEL.encode([query])[0]
+    q_emb = q_emb / (np.linalg.norm(q_emb) + 1e-9)
+    sims = np.dot(_EMBEDDINGS_NORM, q_emb)
     top_idxs = sims.argsort()[::-1][:top_k]
     return [_META[idx] for idx in top_idxs]
 
