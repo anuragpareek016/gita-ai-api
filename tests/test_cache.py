@@ -7,6 +7,7 @@ from app.api.shloka import (
     HOTSPOT_LOCK,
     HOTSPOT_PATH,
     ANSWER_CACHE_PATH,
+    ANSWER_CACHE_LOCK,
     search_shlokas,
     ask_gita,
 )
@@ -23,6 +24,8 @@ def clean_hotspot():
 def clean_answer_cache():
     if os.path.exists(ANSWER_CACHE_PATH):
         os.remove(ANSWER_CACHE_PATH)
+    if os.path.exists(ANSWER_CACHE_LOCK):
+        os.remove(ANSWER_CACHE_LOCK)
 
 
 def test_search_cache_reused_same_query():
