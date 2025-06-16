@@ -1,7 +1,4 @@
 timestamp,user,question,keywords,cache_used,cached_sloka_count,elapsed_sec
-2025-06-16T11:55:04.392767,Anurag,What is anger?,krodha|is|anger?|irritation|wrath|what|क्रोध|krodh|angry|गुस्सा|anger|furious|krodhi|rage|क्रोधी,True,719,68.245
-2025-06-16T11:55:27.894550,Anurag,What is anger?,krodha|is|anger?|irritation|wrath|what|क्रोध|krodh|angry|गुस्सा|anger|furious|krodhi|rage|क्रोधी,True,719,67.629
-2025-06-16T11:57:59.732008,Anurag,What is anger?,krodha|is|anger?|irritation|wrath|what|क्रोध|krodh|angry|गुस्सा|anger|furious|krodhi|rage|क्रोधी,True,719,63.769
-2025-06-16T11:59:53.707754,Anurag,What is anger?,krodha|is|anger?|irritation|wrath|what|क्रोध|krodh|angry|गुस्सा|anger|furious|krodhi|rage|क्रोधी,True,719,71.286
-2025-06-16T12:00:15.178172,Anurag,What is anger?,krodha|is|anger?|irritation|wrath|what|क्रोध|krodh|angry|गुस्सा|anger|furious|krodhi|rage|क्रोधी,True,719,68.488
-2025-06-16T12:01:29.961130,Anurag,What is anger?,krodha|is|anger?|irritation|wrath|what|क्रोध|krodh|angry|गुस्सा|anger|furious|krodhi|rage|क्रोधी,True,719,72.608
+2025-06-16T13:04:09.563904,SEARCH_API,anger,krodha|furious|क्रोधी|क्रोध|गुस्सा|krodh|anger|irritation|wrath|rage|krodhi|angry,True,70,0.039
+2025-06-16T13:04:48.445573,Anurag,What is anger?,krodha|furious|क्रोधी|क्रोध|गुस्सा|krodh|what|wrath|anger|irritation|rage|krodhi|angry|is|anger?,False,719,72.966
+2025-06-16T13:05:57.166251,Anurag,What is anger?,krodha|furious|क्रोधी|क्रोध|गुस्सा|krodh|what|wrath|anger|irritation|rage|krodhi|angry|is|anger?,True,719,119.525
