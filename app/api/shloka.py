@@ -4,7 +4,6 @@ import json
 import glob
 import time
 import csv
-import threading
 import re
 from collections import OrderedDict
 from filelock import FileLock
@@ -314,6 +313,31 @@ def get_all_shlokas_in_chapter(chapter: int):
     return {
         "chapter": chapter,
         "shlokas": shlokas
+    }
+
+@router.get("/{chapter}/{sloka}")
+def get_shloka(
+    chapter: int,
+    sloka: int,
+    lang: str = Query("all", description="Preferred language: 'hi', 'en', or 'all'")
+):
+    """
+    Get all commentaries and data for a specific shloka by chapter and sloka number.
+    """
+    file_name = f"bhagavadgita_chapter_{chapter}_slok_{sloka}.json"
+    file_path = os.path.join(DATA_DIR, file_name)
+    if not os.path.exists(file_path):
+        raise HTTPException(status_code=404, detail="Shloka not found")
+    with open(file_path, "r", encoding="utf-8") as f:
+        data = json.load(f)
+    commentary_text = aggregate_commentaries(data, lang=lang)
+    all_commentaries = extract_all_commentaries(data)
+    return {
+        "chapter": chapter,
+        "sloka": sloka,
+        "commentaries": commentary_text,
+        "all_commentaries": all_commentaries,
+        "all_data": data
     }
 
 @router.get("/search/")
