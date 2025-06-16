@@ -29,6 +29,12 @@ QUESTION_CACHE_PATH = os.path.join(
 ANSWER_CACHE_PATH = os.path.join(
     os.path.dirname(__file__), "..", "data", "answer_cache.json"
 )
+QUESTION_CACHE_LOCK = os.path.join(
+    os.path.dirname(__file__), "..", "data", "question_cache.json.lock"
+)
+ANSWER_CACHE_LOCK = os.path.join(
+    os.path.dirname(__file__), "..", "data", "answer_cache.json.lock"
+)
 
 # --- HOTSPOT CACHE SETTINGS ---
 HOTSPOT_PATH = os.path.join(os.path.dirname(__file__), "..", "data", "hotspots.json")
@@ -62,24 +68,40 @@ def flatten_to_text(value):
 
 
 def load_question_cache():
-    if os.path.exists(QUESTION_CACHE_PATH):
-        with open(QUESTION_CACHE_PATH, "r", encoding="utf-8") as f:
-            return json.load(f)
+    try:
+        with FileLock(QUESTION_CACHE_LOCK, timeout=3):
+            if os.path.exists(QUESTION_CACHE_PATH):
+                with open(QUESTION_CACHE_PATH, "r", encoding="utf-8") as f:
+                    return json.load(f)
+    except Exception as e:
+        print(f"Question cache load error: {e}")
     return {}
 
 def save_question_cache(cache):
-    with open(QUESTION_CACHE_PATH, "w", encoding="utf-8") as f:
-        json.dump(cache, f, ensure_ascii=False, indent=2)
+    try:
+        with FileLock(QUESTION_CACHE_LOCK, timeout=3):
+            with open(QUESTION_CACHE_PATH, "w", encoding="utf-8") as f:
+                json.dump(cache, f, ensure_ascii=False, indent=2)
+    except Exception as e:
+        print(f"Question cache save error: {e}")
 
 def load_answer_cache():
-    if os.path.exists(ANSWER_CACHE_PATH):
-        with open(ANSWER_CACHE_PATH, "r", encoding="utf-8") as f:
-            return json.load(f)
+    try:
+        with FileLock(ANSWER_CACHE_LOCK, timeout=3):
+            if os.path.exists(ANSWER_CACHE_PATH):
+                with open(ANSWER_CACHE_PATH, "r", encoding="utf-8") as f:
+                    return json.load(f)
+    except Exception as e:
+        print(f"Answer cache load error: {e}")
     return {}
 
 def save_answer_cache(cache):
-    with open(ANSWER_CACHE_PATH, "w", encoding="utf-8") as f:
-        json.dump(cache, f, ensure_ascii=False, indent=2)
+    try:
+        with FileLock(ANSWER_CACHE_LOCK, timeout=3):
+            with open(ANSWER_CACHE_PATH, "w", encoding="utf-8") as f:
+                json.dump(cache, f, ensure_ascii=False, indent=2)
+    except Exception as e:
+        print(f"Answer cache save error: {e}")
 
 def normalize_question(q):
     return q.strip().lower()
