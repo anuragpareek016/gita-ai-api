@@ -19,7 +19,12 @@ TOTAL_SLOKAS = len(glob.glob(os.path.join(DATA_DIR, "bhagavadgita_chapter_*_slok
 router = APIRouter(prefix="/shloka", tags=["Shloka"])
 
 
-QUESTION_CACHE_PATH = os.path.join(os.path.dirname(__file__), "..", "data", "question_cache.json")
+QUESTION_CACHE_PATH = os.path.join(
+    os.path.dirname(__file__), "..", "data", "question_cache.json"
+)
+ANSWER_CACHE_PATH = os.path.join(
+    os.path.dirname(__file__), "..", "data", "answer_cache.json"
+)
 
 # --- HOTSPOT CACHE SETTINGS ---
 HOTSPOT_PATH = os.path.join(os.path.dirname(__file__), "..", "data", "hotspots.json")
@@ -60,6 +65,16 @@ def load_question_cache():
 
 def save_question_cache(cache):
     with open(QUESTION_CACHE_PATH, "w", encoding="utf-8") as f:
+        json.dump(cache, f, ensure_ascii=False, indent=2)
+
+def load_answer_cache():
+    if os.path.exists(ANSWER_CACHE_PATH):
+        with open(ANSWER_CACHE_PATH, "r", encoding="utf-8") as f:
+            return json.load(f)
+    return {}
+
+def save_answer_cache(cache):
+    with open(ANSWER_CACHE_PATH, "w", encoding="utf-8") as f:
         json.dump(cache, f, ensure_ascii=False, indent=2)
 
 def normalize_question(q):
@@ -503,15 +518,21 @@ def ask_gita(
     ]
     definition_text = "\n".join(definitions)
 
-    # 7. Invoke AI service (Gemini) for answer synthesis
-    answer = ask_gemini(
-        q=q,
-        context=top_context,
-        lang=lang,
-        definition=definition_text,
-        authorwise=authorwise,
-        user_name=user_name
-    )
+    # 7. Invoke AI service (Gemini) for answer synthesis (with answer cache)
+    answer_cache = load_answer_cache()
+    if normalized_q in answer_cache:
+        answer = answer_cache[normalized_q]
+    else:
+        answer = ask_gemini(
+            q=q,
+            context=top_context,
+            lang=lang,
+            definition=definition_text,
+            authorwise=authorwise,
+            user_name=user_name,
+        )
+        answer_cache[normalized_q] = answer
+        save_answer_cache(answer_cache)
 
     elapsed_sec = round(time.time() - start_time, 3)
     # --- LOG USAGE ---
