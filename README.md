@@ -6,6 +6,8 @@ This project exposes a FastAPI service that answers questions about the Bhagavad
 
 - **Python 3.11** or higher
 - A `GEMINI_API_KEY` environment variable with access to Google's Gemini models
+- Optional `MAX_CONTEXT` environment variable to set how many slokas are sent to
+  the AI (default: 20)
 
 ## Installing dependencies
 

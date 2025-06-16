@@ -18,6 +18,10 @@ DATA_DIR = os.path.join(os.path.dirname(__file__), "..", "data", "slok")
 TOTAL_SLOKAS = len(glob.glob(os.path.join(DATA_DIR, "bhagavadgita_chapter_*_slok_*.json")))
 router = APIRouter(prefix="/shloka", tags=["Shloka"])
 
+# Maximum number of slokas/commentaries to send to the AI service
+# Can be overridden with the MAX_CONTEXT environment variable
+MAX_CONTEXT = int(os.getenv("MAX_CONTEXT", "20"))
+
 
 QUESTION_CACHE_PATH = os.path.join(os.path.dirname(__file__), "..", "data", "question_cache.json")
 
@@ -472,7 +476,7 @@ def ask_gita(
         k for k in keyword_matches
         if (k['chapter'], k['sloka']) not in {(g['chapter'], g['sloka']) for g in gold_context}
     ]
-    top_context = all_context[:20]  # You control the token window
+    top_context = all_context[:MAX_CONTEXT]  # You control the token window
 
     # 5. Update stats after every answer: bump hits/last_used for returned slokas
     if normalized_q in question_cache:
