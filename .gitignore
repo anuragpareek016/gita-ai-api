@@ -5,3 +5,11 @@ __pycache__/
 /frontend/node_modules
 /frontend/dist
 .idea/
+
+app/data/api_usage.log
+app/data/hotspots.json
+app/data/hotspots.json.lock
+app/data/question_cache.json
+
+app/services/semantic_index.npy
+app/services/semantic_meta.json
