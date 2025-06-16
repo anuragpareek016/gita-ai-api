@@ -1,5 +1,3 @@
-# /Users/anurag/Desktop/gita-ai-api/app/services/semantic_index.py
-
 import os
 import json
 import glob

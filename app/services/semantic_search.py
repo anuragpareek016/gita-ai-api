@@ -1,5 +1,3 @@
-# /Users/anurag/Desktop/gita-ai-api/app/services/semantic_search.py
-
 import os
 import json
 import numpy as np

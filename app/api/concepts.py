@@ -1,5 +1,3 @@
-# /Users/anurag/Desktop/gita-ai-api/app/api/concepts.py
-
 CONCEPT_MAP = {
     "anger": ["anger", "angry", "rage", "furious", "क्रोध", "क्रोधी", "krodh", "krodhi", "irritation", "गुस्सा"],
     "desire": ["desire", "wish", "want", "काम", "कामना", "kaam", "kaamna", "craving", "lust", "aspiration", "aspire", "कामुक"],
