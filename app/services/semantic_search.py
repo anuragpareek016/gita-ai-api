@@ -16,7 +16,7 @@ with open(META_PATH, "r", encoding="utf-8") as _f:
 
 try:
     _MODEL = SentenceTransformer(MODEL_NAME, local_files_only=True)
-    _EMBEDDINGS = np.load(INDEX_PATH)
+    _EMBEDDINGS = np.load(INDEX_PATH, mmap_mode="r")
 except Exception:
     from sklearn.feature_extraction.text import TfidfVectorizer
 
