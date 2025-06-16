@@ -1,6 +1,12 @@
+import datetime
 import os
 import json
 import glob
+import time
+import csv
+import threading
+from collections import OrderedDict
+from filelock import FileLock
 from fastapi import APIRouter, HTTPException, Query
 
 from ..services.ai import ask_gemini
@@ -10,8 +16,12 @@ from .must_include import MUST_INCLUDE_SLOKAS
 DATA_DIR = os.path.join(os.path.dirname(__file__), "..", "data", "slok")
 router = APIRouter(prefix="/shloka", tags=["Shloka"])
 
+# --- HOTSPOT CACHE SETTINGS ---
+HOTSPOT_PATH = os.path.join(os.path.dirname(__file__), "..", "data", "hotspots.json")
+HOTSPOT_LOCK = os.path.join(os.path.dirname(__file__), "..", "data", "hotspots.json.lock")
+CACHE_SIZE = 1000
 
-# --- HELPERS ---
+# --- HELPERS (old) ---
 
 def flatten_to_text(value):
     if isinstance(value, str):
@@ -82,37 +92,119 @@ def collect_synonyms_for_concepts(concepts, concept_map):
         all_words.update(concept_map.get(key, []))
     return all_words
 
-def search_verses_for_keywords(all_words, data_dir):
+# --- ADVANCED HOTSPOT CACHE SYSTEM ---
+
+def load_hotspots():
+    """Loads cache with stats and LRU. Handles corruption gracefully."""
+    try:
+        with FileLock(HOTSPOT_LOCK, timeout=3):
+            if os.path.exists(HOTSPOT_PATH):
+                with open(HOTSPOT_PATH, "r", encoding="utf-8") as f:
+                    data = json.load(f)
+                cache = OrderedDict(data.get("cache", []))
+                stats = data.get("stats", {})
+                return cache, stats
+    except Exception as e:
+        print(f"Cache load error: {e}")
+    return OrderedDict(), {}
+
+def save_hotspots(cache, stats):
+    """Saves cache and stats. Keeps only CACHE_SIZE most recent."""
+    try:
+        with FileLock(HOTSPOT_LOCK, timeout=3):
+            while len(cache) > CACHE_SIZE:
+                cache.popitem(last=False)
+            with open(HOTSPOT_PATH, "w", encoding="utf-8") as f:
+                json.dump({"cache": list(cache.items()), "stats": stats}, f, ensure_ascii=False, indent=2)
+    except Exception as e:
+        print(f"Cache save error: {e}")
+
+def keyword_to_cache_key(words):
+    # Normalize: lower, sorted, join, strip spaces, unique
+    return "|".join(sorted(set(w.strip().lower() for w in words if w.strip())))
+
+def add_stat(stats, key, hit):
+    stat = stats.setdefault(key, {"hits": 0, "misses": 0})
+    if hit:
+        stat["hits"] += 1
+    else:
+        stat["misses"] += 1
+
+def merge_sloka_lists(*lists):
+    """Union of (chapter, sloka) pairs from all input lists."""
+    out = set()
+    for lst in lists:
+        for tup in lst:
+            out.add(tuple(tup))
+    return list(out)
+
+def search_all_slokas_for_keywords(keywords):
     """
-    Find all verses where *any* commentary (Hindi or English) contains a keyword.
-    Return ALL commentaries for those shlokas (for Gemini to synthesize).
+    Slow: Searches all shloka files for any of the given keywords (after normalization).
     """
-    results = []
-    files = glob.glob(os.path.join(data_dir, "bhagavadgita_chapter_*_slok_*.json"))
-    for file_path in files:
-        with open(file_path, "r", encoding="utf-8") as f:
+    results = set()
+    for fname in glob.glob(os.path.join(DATA_DIR, "bhagavadgita_chapter_*_slok_*.json")):
+        with open(fname, "r", encoding="utf-8") as f:
             data = json.load(f)
-        found = False
-        # Search *all* commentaries for *any* keyword (regardless of language)
         for value in data.values():
             if isinstance(value, dict):
                 for field in ("et", "ht"):
                     text = value.get(field, "")
-                    if text and any(word.lower() in text.lower() for word in all_words):
-                        found = True
-        if found:
-            parts = os.path.basename(file_path).replace(".json", "").split("_")
-            chapter = int(parts[2])
-            sloka = int(parts[4])
-            commentary_list = extract_all_commentaries(data)
-            snippet = " | ".join([entry['text'][:80] for entry in commentary_list if entry['text']])
-            results.append({
-                "chapter": chapter,
-                "sloka": sloka,
-                "commentaries": commentary_list,
-                "snippet": snippet
-            })
-    return results
+                    if text and any(word in text.lower() for word in keywords):
+                        # extract chapter, sloka from filename
+                        parts = os.path.basename(fname).replace(".json", "").split("_")
+                        try:
+                            ch, sl = int(parts[2]), int(parts[4])
+                            results.add((ch, sl))
+                        except Exception:
+                            continue
+    return list(results)
+
+def fast_or_slow_lookup_shlokas(keywords):
+    """
+    Hotspot cache system: try cache first for each word, else search all slokas and cache.
+    Supports multi-keyword queries as union.
+    Thread/process safe.
+    """
+    cache, stats = load_hotspots()
+    keys = [keyword_to_cache_key([w]) for w in keywords]
+    result_sets = []
+    full_hit = True
+
+    for k in keys:
+        if k in cache:
+            # LRU logic: move to end (most recent)
+            cache.move_to_end(k)
+            result_sets.append(cache[k])
+            add_stat(stats, k, True)
+        else:
+            # Miss: do slow search, store, stat
+            matches = search_all_slokas_for_keywords([k])
+            cache[k] = matches
+            add_stat(stats, k, False)
+            result_sets.append(matches)
+            full_hit = False
+
+    # Union all found sets for multi-keyword
+    combined = merge_sloka_lists(*result_sets)
+    save_hotspots(cache, stats)
+    return combined
+
+def log_api_usage(question, user_name, keywords, cache_used, cached_sloka_count, elapsed_sec):
+    log_path = os.path.join(os.path.dirname(__file__), "..", "data", "api_usage.log")
+    log_exists = os.path.exists(log_path)
+    with open(log_path, "a", encoding="utf-8", newline='') as logfile:
+        writer = csv.writer(logfile)
+        if not log_exists:
+            writer.writerow([
+                "timestamp", "user", "question", "keywords", "cache_used",
+                "cached_sloka_count", "elapsed_sec"
+            ])
+        writer.writerow([
+            datetime.datetime.now().isoformat(), user_name, question,
+            "|".join(keywords), cache_used, cached_sloka_count, elapsed_sec
+        ])
+
 
 def add_gold_slokas(concepts, must_include_slokas, already_in=None):
     already_in = already_in or set()
@@ -180,18 +272,25 @@ def search_shlokas(q: str):
     """
     Smart search: Finds all shlokas that include *any* synonym of user’s query (from CONCEPT_MAP).
     Uses both Hindi and English commentaries for matching!
+    Now uses advanced LRU hotspot cache for blazing speed!
     """
     def get_all_synonyms(query):
         query_lower = query.lower()
         found = set()
         for key, syns in CONCEPT_MAP.items():
             if key in query_lower or any(syn in query_lower for syn in syns):
+                found.add(key)
                 found.update(syns)
         found.update(query_lower.split())
         return found
 
     synonyms = get_all_synonyms(q)
-    results = search_verses_for_keywords(synonyms, DATA_DIR)
+    refs = fast_or_slow_lookup_shlokas(synonyms)
+    results = []
+    for ch, sl in refs:
+        data = get_sloka_data(ch, sl)
+        if data:
+            results.append(data)
     return {
         "query": q,
         "synonyms_used": list(synonyms),
@@ -199,20 +298,23 @@ def search_shlokas(q: str):
         "results": results
     }
 
+
 @router.get("/ask/")
 def ask_gita(
-    q: str,
-    lang: str = Query("auto", description="Preferred language: 'hi', 'en', or 'all' (default: auto-detect)"),
-    authorwise: bool = Query(
-        False, description="If True, show per-author breakdown. If False, synthesize as Krishna-like Madhav (default)."
-    ),
+        q: str,
+        lang: str = Query("auto", description="Preferred language: 'hi', 'en', or 'all' (default: auto-detect)"),
+        authorwise: bool = Query(
+            False,
+            description="If True, show per-author breakdown. If False, synthesize as Krishna-like Madhav (default)."
+        ),
+        user_name: str = Query("प्रिय आत्मन", description="User's name for personalized Krishna-style answer")
 ):
     """
     Ask any life/Gita question and get an AI-powered answer using ALL Gita commentaries.
-    - Synthesized Krishna-style (default), or per-author if requested.
-    - ALWAYS uses both Hindi and English commentaries for deepest insight.
-    - Gemini replies only in the requested language.
+    Now logs every API call for analytics and returns timing/cache info.
     """
+    start_time = time.time()
+
     # 1. Detect language
     if lang == "auto":
         lang = detect_language(q)
@@ -224,17 +326,31 @@ def ask_gita(
     all_words = collect_synonyms_for_concepts(concepts, CONCEPT_MAP)
     all_words.update(q.lower().split())
 
-    # 3. Search context (ALL commentaries, not lang-filtered)
-    keyword_matches = search_verses_for_keywords(all_words, DATA_DIR)
+    # 3. Try FAST keyword cache lookup for relevant shlokas!
+    cache_used = False
+    cached_sloka_count = 0
+
+    shloka_refs = fast_or_slow_lookup_shlokas(all_words)
+    if shloka_refs:
+        cache_used = True
+        cached_sloka_count = len(shloka_refs)
+    else:
+        cache_used = False
+        cached_sloka_count = 0
+
+    keyword_matches = []
+    for ch, sl in shloka_refs:
+        data = get_sloka_data(ch, sl)
+        if data:
+            keyword_matches.append(data)
     already_in = {(k['chapter'], k['sloka']) for k in keyword_matches}
     gold_context = add_gold_slokas(concepts, MUST_INCLUDE_SLOKAS, already_in)
 
     # 4. Merge, trim for Gemini's token budget
     all_context = gold_context + [
-        k for k in keyword_matches if (k['chapter'], k['sloka']) not in {(g['chapter'], g['sloka']) for g in gold_context}
+        k for k in keyword_matches if
+        (k['chapter'], k['sloka']) not in {(g['chapter'], g['sloka']) for g in gold_context}
     ]
-    # MAX_SLOKAS = 100
-    # top_context = all_context[:MAX_SLOKAS]  # Adjust as needed for Gemini context limit
     top_context = all_context
 
     # 5. Concept definitions
@@ -244,35 +360,25 @@ def ask_gita(
     ]
     definition_text = "\n".join(definitions)
 
-    # 6. Custom prompt logic
-    if authorwise:
-        custom_prompt = (
-            "For each shloka below, analyze and compare the commentary by each author individually. "
-            "Present the key points for every commentator separately, pointwise and clearly. "
-            "If a commentary is missing for an author, skip it. "
-            "Answer in the requested language(s): Hindi, English, or both, as appropriate."
-        )
-    else:
-        # THE KEY LINE: Synthesize ALL commentaries, regardless of language, but reply only in requested lang
-        lang_instruction = {
-            "hi": "सभी हिन्दी और अंग्रेजी टीकाओं के सार को समझकर उत्तर पूरी तरह हिंदी (देवनागरी लिपि) में दो। लेखक का नाम मत लो, सिर्फ एकीकृत, सहज और प्रेरणादायक उत्तर दो।",
-            "en": "Carefully read and synthesize ALL Hindi and English commentaries below into ONE answer, ONLY in English. Do NOT mention author names. Give a unified, practical, Krishna-style response.",
-            "all": "Present the answer in both English and Hindi, in separate sections."
-        }[lang]
-        custom_prompt = (
-            f"{lang_instruction} "
-            "Make the answer actionable, inspiring, and practical for daily life. "
-            "Begin with a summary, then present the essence of the Gita's teaching, referencing relevant verses, and end with encouragement."
-        )
-
-    # 7. Call Gemini
+    # 6. Custom prompt logic (handled in ask_gemini now)
     answer = ask_gemini(
         q=q,
         context=top_context,
         lang=lang,
         definition=definition_text,
         authorwise=authorwise,
-        prompt=custom_prompt
+        user_name=user_name
+    )
+
+    elapsed_sec = round(time.time() - start_time, 3)
+    # --- LOG USAGE ---
+    log_api_usage(
+        question=q,
+        user_name=user_name,
+        keywords=list(all_words),
+        cache_used=cache_used,
+        cached_sloka_count=cached_sloka_count,
+        elapsed_sec=elapsed_sec
     )
 
     return {
@@ -280,6 +386,14 @@ def ask_gita(
         "lang_detected": lang,
         "concepts_detected": list(concepts),
         "definitions_used": definitions,
-        # "context_used": top_context,
+        "used_cache": cache_used,
+        "cached_sloka_count": cached_sloka_count,
+        "elapsed_sec": elapsed_sec,
         "answer": answer
     }
+
+# --- DEV: Hotspot cache stats route (optional) ---
+@router.get("/hotspot_stats/")
+def get_hotspot_stats():
+    _, stats = load_hotspots()
+    return sorted(stats.items(), key=lambda x: x[1]["hits"], reverse=True)
