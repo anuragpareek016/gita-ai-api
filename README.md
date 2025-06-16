@@ -8,6 +8,8 @@ This project exposes a FastAPI service that answers questions about the Bhagavad
 - A `GEMINI_API_KEY` environment variable with access to Google's Gemini models
 - Optional `MAX_CONTEXT` environment variable to set how many slokas are sent to
   the AI (default: 20)
+- Optional `ALLOWED_ORIGINS` environment variable to control allowed CORS
+  origins (comma-separated, default: `*`)
 
 ## Installing dependencies
 
@@ -20,6 +22,7 @@ pip install -r requirements.txt
 ```
 
 Set `GEMINI_API_KEY` in your shell or in a `.env` file so the application can authenticate with Gemini.
+You may also define `ALLOWED_ORIGINS` (comma-separated) to customize CORS behaviour.
 
 ## Running the API locally
 
@@ -37,7 +40,9 @@ Build the image and run it with your API key:
 
 ```bash
 docker build -t gita-api .
-docker run -e GEMINI_API_KEY=your-key -p 8080:8080 gita-api
+docker run -e GEMINI_API_KEY=your-key \
+           -e ALLOWED_ORIGINS="https://example.com" \
+           -p 8080:8080 gita-api
 ```
 
 The container launches `uvicorn` automatically and exposes port `8080`.

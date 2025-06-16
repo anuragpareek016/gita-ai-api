@@ -1,6 +1,18 @@
+import os
+from dotenv import load_dotenv
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from .api.shloka import router as shloka_router  # <- ADD THIS IMPORT
+
+# Load environment variables from a .env file if present
+load_dotenv()
+
+# Determine allowed origins for CORS
+origins_setting = os.getenv("ALLOWED_ORIGINS", "*")
+if origins_setting.strip() == "*":
+    ALLOWED_ORIGINS = ["*"]
+else:
+    ALLOWED_ORIGINS = [o.strip() for o in origins_setting.split(",") if o.strip()]
 
 app = FastAPI(
     title="Gita AI API",
@@ -10,7 +22,7 @@ app = FastAPI(
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=ALLOWED_ORIGINS,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
