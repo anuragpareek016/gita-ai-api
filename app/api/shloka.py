@@ -10,6 +10,7 @@ from filelock import FileLock
 from fastapi import APIRouter, HTTPException, Query
 
 from ..services.ai import ask_gemini
+from ..services.semantic_search import semantic_lookup_slokas
 from .concepts import CONCEPT_MAP, CONCEPT_DEFINITIONS
 from .must_include import MUST_INCLUDE_SLOKAS
 
@@ -445,8 +446,13 @@ def ask_gita(
         shloka_refs = [(s['chapter'], s['sloka']) for s in shortlist]
         used_question_cache = True
     else:
-        # First run: search all slokas, cache all matches for this question
-        shloka_refs, hit_count, miss_count = fast_or_slow_lookup_shlokas(all_words)
+        # First run: use semantic search to gather candidate slokas
+        shloka_refs = semantic_lookup_slokas(q)
+        if len(shloka_refs) < 20:
+            fallback_refs, _, _ = fast_or_slow_lookup_shlokas(all_words)
+            for ref in fallback_refs:
+                if ref not in shloka_refs:
+                    shloka_refs.append(ref)
         question_cache[normalized_q] = [
             {"chapter": ch, "sloka": sl, "hits": 1, "last_used": now}
             for ch, sl in shloka_refs
@@ -466,7 +472,7 @@ def ask_gita(
         k for k in keyword_matches
         if (k['chapter'], k['sloka']) not in {(g['chapter'], g['sloka']) for g in gold_context}
     ]
-    top_context = all_context[:60]  # You control the token window
+    top_context = all_context[:20]  # You control the token window
 
     # 5. Update stats after every answer: bump hits/last_used for returned slokas
     if normalized_q in question_cache:
