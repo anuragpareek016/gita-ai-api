@@ -21,7 +21,8 @@ source .venv/bin/activate
 pip install -r requirements.txt
 ```
 
-Set `GEMINI_API_KEY` in your shell or in a `.env` file so the application can authenticate with Gemini.
+Set `GEMINI_API_KEY` in your shell or in a `.env` file so the application can authenticate with Gemini.  
+The `.env` file is ignored by Docker images, so supply the key via environment variables when running the container.
 You may also define `ALLOWED_ORIGINS` (comma-separated) to customize CORS behaviour.
 
 ## Running the API locally
@@ -46,6 +47,15 @@ docker run -e GEMINI_API_KEY=your-key \
 ```
 
 The container launches `uvicorn` automatically and exposes port `8080`.
+
+## Running tests
+
+Install the additional requirements for development and run the test suite:
+
+```bash
+pip install -r requirements-dev.txt
+pytest
+```
 
 ## Cache and log files
 
