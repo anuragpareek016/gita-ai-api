@@ -10,7 +10,6 @@ RUN pip install --no-cache-dir -r requirements.txt
 
 # Copy the entire app
 COPY app/ ./app/
-COPY .env .
 
 # Expose the default Cloud Run port
 EXPOSE 8080

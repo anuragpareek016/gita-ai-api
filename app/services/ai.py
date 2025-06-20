@@ -5,6 +5,18 @@ import google.generativeai as genai
 # Load .env variables (GEMINI_API_KEY, etc)
 load_dotenv()
 
+API_KEY = os.getenv("GEMINI_API_KEY")
+if not API_KEY:
+    raise RuntimeError("GEMINI_API_KEY not set in environment!")
+
+genai.configure(api_key=API_KEY)
+_MODEL_CACHE = {}
+
+def _get_model(name: str):
+    if name not in _MODEL_CACHE:
+        _MODEL_CACHE[name] = genai.GenerativeModel(name)
+    return _MODEL_CACHE[name]
+
 def ask_gemini(
     q,                    # User's question (string)
     context,              # List of dicts: [{chapter, sloka, commentaries: [ {author, language, text} ]}]
@@ -24,12 +36,8 @@ def ask_gemini(
     - Addresses user personally as Krishna would (using user_name).
     """
 
-    # --- API Key & Model Setup ---
-    api_key = os.getenv("GEMINI_API_KEY")
-    if not api_key:
-        raise RuntimeError("GEMINI_API_KEY not set in environment!")
-    genai.configure(api_key=api_key)
-    model = genai.GenerativeModel(model_name)
+    # --- Model Setup (reuse instance) ---
+    model = _get_model(model_name)
 
     # --- Build Context Markdown (BG XX.Y + all commentaries) ---
     context_md = ""
