@@ -2,24 +2,23 @@ import os
 from dotenv import load_dotenv
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from .api.shloka import router as shloka_router  # <- ADD THIS IMPORT
+from app.api.shloka import router as shloka_router  # ✅ updated path for Docker
 
-# Load environment variables from a .env file if present
+# Load env variables
 load_dotenv()
 
-# Determine allowed origins for CORS
+# Handle CORS
 origins_setting = os.getenv("ALLOWED_ORIGINS", "*")
-if origins_setting.strip() == "*":
-    ALLOWED_ORIGINS = ["*"]
-else:
-    ALLOWED_ORIGINS = [o.strip() for o in origins_setting.split(",") if o.strip()]
+ALLOWED_ORIGINS = ["*"] if origins_setting.strip() == "*" else [o.strip() for o in origins_setting.split(",") if o.strip()]
 
+# App instance
 app = FastAPI(
     title="Gita AI API",
     description="World’s best Bhagavad Gita API with AI-powered wisdom",
     version="0.1.0"
 )
 
+# CORS middleware
 app.add_middleware(
     CORSMiddleware,
     allow_origins=ALLOWED_ORIGINS,
@@ -28,13 +27,15 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-app.include_router(shloka_router)  # <- ADD THIS LINE
+# Include API routes
+app.include_router(shloka_router)
 
 @app.get("/")
 async def root():
     return {"message": "Welcome to Gita AI API! 🚀"}
 
+# This will only be used for local dev, not in container
 if __name__ == "__main__":
-    import os, uvicorn
+    import uvicorn
     port = int(os.environ.get("PORT", 8080))
-    uvicorn.run(app, host="0.0.0.0", port=port)
+    uvicorn.run("app.main:app", host="0.0.0.0", port=port, reload=True)
