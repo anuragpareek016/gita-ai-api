@@ -61,6 +61,19 @@ These files are generated automatically. When deploying to a fresh
 environment simply start the API and they will be created on demand. To reset
 the caches, delete the files in `app/data` before launching the server.
 
+## Running tests
+
+Install the development requirements before running tests:
+
+```bash
+pip install -r requirements-dev.txt
+```
+
+Run the test suite with:
+
+```bash
+pytest
+```
 ## License
 
 This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
