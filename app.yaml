@@ -1,0 +1,9 @@
+runtime: python311
+entrypoint: uvicorn app.main:app --host=0.0.0.0 --port=$PORT
+
+env_variables:
+  PYTHONUNBUFFERED: '1'
+  ALLOWED_ORIGINS: 'https://www.mygita.xyz' # Replace with your actual frontend URL
+
+
+instance_class: F1  # cheapest option

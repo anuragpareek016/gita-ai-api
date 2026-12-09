@@ -1,0 +1,14 @@
+# Ignore VCS
+.git
+.gitignore
+
+# Python caches
+__pycache__/
+*.py[cod]
+
+# Test files
+/tests
+.pytest_cache/
+
+# Documentation
+README.md
