@@ -6,7 +6,6 @@ import glob
 import time
 import csv
 import re
-import random
 from collections import OrderedDict
 from filelock import FileLock
 from fastapi import APIRouter, HTTPException, Query, Depends, Header # Added Header and Depends
@@ -163,17 +162,6 @@ def normalize_question(q: str, lang: str, authorwise: bool) -> str:
     return "|".join(key_parts)
 
 
-def spin_text(text):
-    """Parses spintax to create dynamic, non-repetitive answers."""
-    pattern = re.compile(r'{([^{}]*)}')
-    while True:
-        match = pattern.search(text)
-        if not match:
-            break
-        options = match.group(1).split('|')
-        choice = random.choice(options)
-        text = text[:match.start()] + choice + text[match.end():]
-    return text
 
 
 # --- Data Extraction and Processing Helpers ---
@@ -453,8 +441,7 @@ def ask_gita(q: str = Query(..., description="User's question"),
     if normalized_q in answer_cache:
         print(f"[ASK] Answer cache HIT for key: '{normalized_q}'")
         generic_answer = answer_cache[normalized_q]
-        spun_answer = spin_text(generic_answer)
-        final_answer = spun_answer.replace("[GREETING_NAME]", user_name)
+        final_answer = generic_answer.replace("[GREETING_NAME]", user_name)
         user_id_from_auth = auth_data.get("user_id", user_name) # Get user ID from auth_data
         log_api_usage(question=q, user_name=user_id_from_auth, keywords=[], cache_used=True,
                       cached_sloka_count=0, elapsed_sec=round(time.time() - start_time, 3))

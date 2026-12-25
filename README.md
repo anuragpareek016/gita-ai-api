@@ -2,7 +2,7 @@
 
 [![Language: Python](https://img.shields.io/badge/Language-Python%203.11-3776AB?logo=python&style=flat-square)]()
 [![Architecture: LLM](https://img.shields.io/badge/Architecture-RAG_Vector_Search-0052CC?style=flat-square)]()
-[![Deployment: GCP](https://img.shields.io/badge/Deployment-Google_Cloud_Run-4285F4?logo=google-cloud&style=flat-square)]()
+[![Deployment: Docker](https://img.shields.io/badge/Deployment-Docker-2496ED?logo=docker&style=flat-square)]()
 [![Maintenance: Archived/Educational](https://img.shields.io/badge/Maintenance-Educational-blue.svg?style=flat-square)]()
 
 ## Overview
@@ -15,7 +15,7 @@ Standard relational databases (SQL) and keyword-based search engines (Elasticsea
 - **Vector Embedding Pipeline:** Programmatically converts raw text into floating-point arrays utilizing advanced Large Language Model (LLM) embedding APIs.
 - **Semantic Search Engine:** Replaces standard SQL `WHERE` clauses with mathematical K-Nearest Neighbors (KNN) algorithms to rank contextual relevance.
 - **Decoupled REST API:** Operates entirely independent of the frontend UI, allowing for multi-platform integration (Web, iOS, Android) via standard JSON HTTP responses.
-- **GCP Cloud Run Deployment:** Fully containerized via `Dockerfile` and configured with `app.yaml` for scalable, serverless deployment on Google Cloud Platform.
+- **Containerized Deployment:** A `Dockerfile` is provided for running the API in a container, and an `app.yaml` (App Engine-style) config is included. No live deployment is claimed here; verify the current hosting setup before relying on it.
 
 ## Architecture
 
@@ -34,7 +34,7 @@ graph TD
 - **Language:** Python 3.11
 - **API Framework:** FastAPI (Uvicorn)
 - **Containerization:** Docker
-- **Cloud Infrastructure:** Google Cloud Platform (GCP)
+- **Deployment Config:** Docker (`Dockerfile`) and `app.yaml` are included in the repo; no live cloud deployment is verified in this README.
 - **Testing:** `pytest` (Abstract Syntax Tree Validation)
 - **Documentation:** GitHub Flavored Markdown (GFM)
 
@@ -44,7 +44,7 @@ gita-ai-api/
 ├── app/                     # Core API routing and LLM logic
 ├── create_index.py          # ETL script to generate initial Vector Embeddings
 ├── Dockerfile               # Containerization blueprint
-├── app.yaml                 # GCP App Engine / Cloud Run config
+├── app.yaml                 # App Engine-style deployment config
 ├── requirements.txt         # Python dependency orchestration
 ├── tests/                   # Automated Pytest CI verification
 └── README.md                # System documentation
@@ -60,7 +60,7 @@ pip install -r requirements.txt
 ```
 
 ## Usage
-It is strongly recommended to run this backend via Docker to mirror the GCP production environment natively on your local machine:
+Run this backend via Docker locally:
 ```bash
 docker build -t gita-ai-api .
 docker run -p 8080:8080 --env-file .env gita-ai-api
@@ -86,16 +86,16 @@ def calculate_cosine_similarity(vec_a, vec_b):
 > *HTTP execution telemetry and JSON routing are output directly to the Docker daemon console.*
 
 ## Testing
-We utilize a dynamic Pytest wrapper to recursively scan the repository, generating Abstract Syntax Trees (AST) for all `.py` routing files. This guarantees that zero syntax errors exist within the backend infrastructure, preventing the Docker container from crashing during the expensive `CMD` boot sequence on GCP.
+We utilize a dynamic Pytest wrapper to recursively scan the repository, generating Abstract Syntax Trees (AST) for all `.py` routing files. This guarantees that zero syntax errors exist within the backend infrastructure, preventing the Docker container from crashing during its `CMD` boot sequence.
 ```bash
 pytest tests/
 ```
 
 ## Performance Notes
-- **API Latency:** Because the RAG architecture requires making a synchronous outbound HTTP request to an external LLM Embedding service before querying the VectorDB, API response times are physically bounded by network latency (typically 500ms - 1200ms).
+- **API Latency:** Not benchmarked. No measured latency figure is claimed; response time depends on local embedding/search work and the external Gemini API call, and should be measured in the actual deployment environment before quoting a number.
 
 ## Future Improvements
-- **Local Embedding Models:** Migrate away from external API embedding providers (like OpenAI) and integrate an open-source model (e.g., `all-MiniLM-L6-v2`) natively utilizing HuggingFace's `transformers` library to cut latency by 80%.
+- **Latency Benchmarking:** Add a repeatable benchmark (cold start, cache hit, cache miss) before making any performance claim. Semantic search already uses a local `sentence-transformers` model; answer generation calls the Gemini API.
 
 ## Contributing
 This repository is primarily for personal reference and academic archival.
