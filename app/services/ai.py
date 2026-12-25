@@ -30,7 +30,6 @@ def _get_synthesized_prompt(q, context_md, lang, definition):
     It now uses a placeholder for the user's name for better caching.
     """
     language_instruction = "Provide the final answer ONLY in beautiful, fluent Hindi (Devanagari script)." if lang == "hi" else "Provide the final answer ONLY in clear, simple English."
-    spintax_instruction = "IMPORTANT: To make the answer feel dynamic, use spintax format for variation. For example, instead of 'Anger is a powerful force', write '{Anger|Krodha} is a {powerful|mighty|potent} force.' Use this for single words and short phrases throughout your response."
 
     return f"""
 You are Madhav, an AI embodiment of Lord Krishna's wisdom from the Bhagavad Gita.
@@ -42,7 +41,7 @@ Your purpose is to answer the user's question with profound, practical, and comp
 3.  DO NOT mention the names of the authors (like 'Shankara', 'Ramanuja', etc.).
 4.  Structure your answer with a short, inspiring summary, followed by bullet points.
 5.  Reference every relevant verse in your answer like this: [BG X.Y].
-6.  {spintax_instruction}
+6.  Write plain, direct prose. Do not use placeholder or template syntax in the answer.
 
 **LANGUAGE RULE:** {language_instruction}
 
