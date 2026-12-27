@@ -1,7 +1,6 @@
 import os
 import json
 import numpy as np
-from sentence_transformers import SentenceTransformer
 
 MODEL_NAME = "all-MiniLM-L6-v2"
 INDEX_PATH = os.path.join(os.path.dirname(__file__), "semantic_index.npy")
@@ -12,9 +11,17 @@ with open(META_PATH, "r", encoding="utf-8") as _f:
     _META = json.load(_f)
 
 try:
+    # Optional dependency: imported here, not at module top level, so a
+    # missing or broken sentence-transformers install falls through to
+    # the TF-IDF fallback instead of crashing app startup. The model is
+    # not shipped with the repo/image, so local_files_only=True means
+    # deployed instances normally take the fallback path.
+    from sentence_transformers import SentenceTransformer
+
     _MODEL = SentenceTransformer(MODEL_NAME, local_files_only=True)
     _EMBEDDINGS = np.load(INDEX_PATH, mmap_mode="r")
-except Exception:
+except Exception as _exc:
+    print(f"Semantic embeddings unavailable ({_exc}); using TF-IDF fallback.")
     from sklearn.feature_extraction.text import TfidfVectorizer
 
     _TFIDF = TfidfVectorizer().fit([m["snippet"] for m in _META])

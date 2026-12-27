@@ -1,4 +1,7 @@
 # Direct dependencies only; transitive packages are resolved by pip.
+# Python is pinned in .python-version (3.12): several pins below predate
+# Python 3.14 and ship no wheels for it (e.g. numpy==2.3.0 supports
+# 3.11-3.13), so an unpinned Render build on the 3.14 default fails.
 fastapi==0.115.12
 uvicorn==0.34.3
 filelock==3.18.0
@@ -6,4 +9,13 @@ python-dotenv==1.1.0
 google-generativeai==0.8.5
 firebase-admin
 numpy==2.3.0
-sentence-transformers==4.1.0
+# Imported directly by the TF-IDF fallback in app/services/semantic_search.py.
+# Versions are the last known-good pair from requirements.original.txt.
+scikit-learn==1.7.0
+scipy==1.15.3
+# sentence-transformers is intentionally not a runtime dependency: the
+# embedding model is not shipped with the repo/image and is loaded with
+# local_files_only=True, so deployed instances always used the TF-IDF
+# fallback above while still paying for torch/transformers at build time.
+# Install sentence-transformers separately to rebuild the index offline
+# (app/services/semantic_index.py) or to use cached embeddings locally.
